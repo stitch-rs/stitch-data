@@ -10,8 +10,12 @@ env:
 
 jobs:
   arm64_ab_bench:
-    name: ARM64 NEON stp vs stnp A/B Bench (macos-latest)
-    runs-on: macos-latest
+    name: ARM64 NEON stp vs stnp A/B Bench (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
