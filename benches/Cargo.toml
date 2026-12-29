@@ -10,6 +10,7 @@ publish = false
 [dependencies]
 stitch-data = { workspace = true, features = ["std", "zero-copy", "derive"] }
 stitch-data-core = { workspace = true }
+stitch-data-transforms = { workspace = true, features = ["std"] }
 machine-core = { workspace = true }
 criterion = { workspace = true, features = ["html_reports"] }
 prost = { workspace = true }
@@ -54,4 +55,9 @@ harness = false
 [[bench]]
 name = "layout"
 path = "benches/layout.rs"
+harness = false
+
+[[bench]]
+name = "nontemporal_ab"
+path = "benches/nontemporal_ab.rs"
 harness = false

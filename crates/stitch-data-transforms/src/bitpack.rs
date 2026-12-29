@@ -5,6 +5,11 @@
 
 use stitch_data_core::error::StitchError;
 
+/// Output element threshold above which non-temporal streaming stores (`vmovntdq` / `stnp`)
+/// outperform temporal stores by avoiding Read-For-Ownership (RFO) cache-line fetches.
+/// Empirically calibrated: 1,048,576 `u32` elements = 4 MiB output buffer.
+const NT_STREAM_THRESHOLD_U32: usize = 1_048_576;
+
 /// Bit-packing compressor calculating optimal bit widths per block.
 pub struct BitPacker;
 
@@ -212,7 +217,25 @@ impl BitPacker {
                     if crate::simd::has_avx2() && dst.len() >= 8 {
                         // SAFETY: We verified has_avx2() at runtime and lengths are bounded by total_required.
                         unsafe {
-                            crate::simd::x86::unpack_8bit_avx2(body, dst);
+                            if dst.len() >= NT_STREAM_THRESHOLD_U32 {
+                                crate::simd::x86::unpack_8bit_avx2_nt(body, dst);
+                            } else {
+                                crate::simd::x86::unpack_8bit_avx2(body, dst);
+                            }
+                        }
+                        return Ok(total_required);
+                    }
+                }
+                #[cfg(target_arch = "aarch64")]
+                {
+                    if dst.len() >= 16 {
+                        // SAFETY: Lengths are bounded by total_required verified above.
+                        unsafe {
+                            if dst.len() >= NT_STREAM_THRESHOLD_U32 {
+                                crate::simd::aarch64::unpack_8bit_neon_nt(body, dst);
+                            } else {
+                                crate::simd::aarch64::unpack_8bit_neon(body, dst);
+                            }
                         }
                         return Ok(total_required);
                     }
@@ -256,7 +279,25 @@ impl BitPacker {
                     if crate::simd::has_avx2() && dst.len() >= 8 {
                         // SAFETY: We verified has_avx2() at runtime and lengths are bounded by total_required.
                         unsafe {
-                            crate::simd::x86::unpack_16bit_avx2(body, dst);
+                            if dst.len() >= NT_STREAM_THRESHOLD_U32 {
+                                crate::simd::x86::unpack_16bit_avx2_nt(body, dst);
+                            } else {
+                                crate::simd::x86::unpack_16bit_avx2(body, dst);
+                            }
+                        }
+                        return Ok(total_required);
+                    }
+                }
+                #[cfg(target_arch = "aarch64")]
+                {
+                    if dst.len() >= 16 {
+                        // SAFETY: Lengths are bounded by total_required verified above.
+                        unsafe {
+                            if dst.len() >= NT_STREAM_THRESHOLD_U32 {
+                                crate::simd::aarch64::unpack_16bit_neon_nt(body, dst);
+                            } else {
+                                crate::simd::aarch64::unpack_16bit_neon(body, dst);
+                            }
                         }
                         return Ok(total_required);
                     }
