@@ -5,9 +5,10 @@
 
 use stitch_data_core::error::StitchError;
 
-/// Output element threshold above which non-temporal streaming stores (`vmovntdq` / `stnp`)
+/// Output element threshold above which non-temporal streaming stores (`vmovntdq`)
 /// outperform temporal stores by avoiding Read-For-Ownership (RFO) cache-line fetches.
 /// Empirically calibrated: 1,048,576 `u32` elements = 4 MiB output buffer.
+#[cfg(target_arch = "x86_64")]
 const NT_STREAM_THRESHOLD_U32: usize = 1_048_576;
 
 /// Bit-packing compressor calculating optimal bit widths per block.
@@ -230,12 +231,11 @@ impl BitPacker {
                 {
                     if dst.len() >= 16 {
                         // SAFETY: Lengths are bounded by total_required verified above.
+                        // Empirical A/B benchmarks on ARM64 (Neoverse N2) showed hardware
+                        // write-streaming already saturates DRAM with temporal `stp` (41.2 GiB/s),
+                        // so pure NEON intrinsics match `stnp` without inline asm overhead.
                         unsafe {
-                            if dst.len() >= NT_STREAM_THRESHOLD_U32 {
-                                crate::simd::aarch64::unpack_8bit_neon_nt(body, dst);
-                            } else {
-                                crate::simd::aarch64::unpack_8bit_neon(body, dst);
-                            }
+                            crate::simd::aarch64::unpack_8bit_neon(body, dst);
                         }
                         return Ok(total_required);
                     }
@@ -292,12 +292,10 @@ impl BitPacker {
                 {
                     if dst.len() >= 16 {
                         // SAFETY: Lengths are bounded by total_required verified above.
+                        // Pure NEON intrinsics (`stp`) match or beat `stnp` on Neoverse N2
+                        // (35.7 vs 34.9 GiB/s at 32 MiB) thanks to hardware write-streaming.
                         unsafe {
-                            if dst.len() >= NT_STREAM_THRESHOLD_U32 {
-                                crate::simd::aarch64::unpack_16bit_neon_nt(body, dst);
-                            } else {
-                                crate::simd::aarch64::unpack_16bit_neon(body, dst);
-                            }
+                            crate::simd::aarch64::unpack_16bit_neon(body, dst);
                         }
                         return Ok(total_required);
                     }
