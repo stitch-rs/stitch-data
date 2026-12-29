@@ -147,6 +147,10 @@ fn has_sse42() -> bool {
 }
 
 #[cfg(target_arch = "aarch64")]
+#[cfg_attr(
+    all(not(feature = "std"), not(target_feature = "crc")),
+    allow(dead_code)
+)]
 #[target_feature(enable = "crc")]
 unsafe fn crc32_aarch64_crc_update(mut crc: u32, mut data: &[u8]) -> u32 {
     while data.len() >= 8 {
@@ -193,10 +197,20 @@ pub fn crc32_castagnoli_update(running_crc: u32, data: &[u8]) -> u32 {
         }
     }
 
-    #[cfg(all(target_arch = "aarch64", target_feature = "crc"))]
+    #[cfg(target_arch = "aarch64")]
     {
-        // SAFETY: ARMv8 CRC feature verified at compile time.
-        return unsafe { crc32_aarch64_crc_update(running_crc, data) };
+        #[cfg(target_feature = "crc")]
+        {
+            // SAFETY: ARMv8 CRC feature verified at compile time.
+            return unsafe { crc32_aarch64_crc_update(running_crc, data) };
+        }
+        #[cfg(all(feature = "std", not(target_feature = "crc")))]
+        {
+            if std::arch::is_aarch64_feature_detected!("crc") {
+                // SAFETY: ARMv8 CRC feature verified dynamically at runtime.
+                return unsafe { crc32_aarch64_crc_update(running_crc, data) };
+            }
+        }
     }
 
     #[allow(unreachable_code)]

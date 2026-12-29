@@ -627,7 +627,7 @@ source = "git+https://github.com/stitch-rs/stitch-framework.git?branch=main#89de
 
 [[package]]
 name = "stitch-data"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "stitch-data-core",
  "stitch-data-derive",
@@ -637,7 +637,7 @@ dependencies = [
 
 [[package]]
 name = "stitch-data-benches"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bincode",
  "criterion",
@@ -652,7 +652,7 @@ dependencies = [
 
 [[package]]
 name = "stitch-data-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "memmap2",
@@ -662,7 +662,7 @@ dependencies = [
 
 [[package]]
 name = "stitch-data-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "machine-core",
  "narrow-ptr",
@@ -672,7 +672,7 @@ dependencies = [
 
 [[package]]
 name = "stitch-data-derive"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -681,14 +681,14 @@ dependencies = [
 
 [[package]]
 name = "stitch-data-fuzz"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "stitch-data",
 ]
 
 [[package]]
 name = "stitch-data-layout"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "stitch-data-core",
  "zerocopy",
@@ -696,7 +696,7 @@ dependencies = [
 
 [[package]]
 name = "stitch-data-transforms"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "narrow-ptr",
  "odd-int",

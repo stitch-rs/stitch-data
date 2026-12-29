@@ -12,7 +12,10 @@ pub fn has_avx2() -> bool {
     #[cfg(miri)]
     return false;
 
-    #[cfg(not(miri))]
+    #[cfg(all(not(miri), target_feature = "avx2"))]
+    return true;
+
+    #[cfg(all(not(miri), not(target_feature = "avx2")))]
     {
         // 0 = uninitialized, 1 = supported, 2 = unsupported
         static STATE: AtomicU8 = AtomicU8::new(0);

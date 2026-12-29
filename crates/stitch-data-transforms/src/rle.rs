@@ -91,20 +91,21 @@ impl RleTransformer {
         }
 
         let mut offset = 4;
-        let mut dst_idx = 0;
+        let mut dst_idx = 0usize;
 
         for _ in 0..pairs_count {
             let run = u16::from_le_bytes(src[offset..offset + 2].try_into().unwrap()) as usize;
             let val = u32::from_le_bytes(src[offset + 2..offset + 6].try_into().unwrap());
             offset += 6;
 
-            for _ in 0..run {
-                if dst_idx >= dst.len() {
-                    return Err(StitchError::PayloadDecodeError);
-                }
-                dst[dst_idx] = val;
-                dst_idx += 1;
+            let end = dst_idx
+                .checked_add(run)
+                .ok_or(StitchError::PayloadDecodeError)?;
+            if end > dst.len() {
+                return Err(StitchError::PayloadDecodeError);
             }
+            dst[dst_idx..end].fill(val);
+            dst_idx = end;
         }
 
         Ok((dst_idx, offset))

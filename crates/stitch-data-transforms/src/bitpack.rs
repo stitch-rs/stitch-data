@@ -54,11 +54,11 @@ impl BitPacker {
         }
 
         let body = &mut dst[1..total_required];
-        // Zero-fill the destination buffer to ensure clean unused trailing bits
-        body.fill(0);
 
         match bit_width {
             1 => {
+                // Zero-fill only for arms that OR bits into `body`.
+                body.fill(0);
                 for (i, &val) in slice.iter().enumerate() {
                     body[i / 8] |= ((val & 1) as u8) << (i % 8);
                 }
@@ -75,6 +75,26 @@ impl BitPacker {
                 }
             }
             8 => {
+                #[cfg(target_arch = "x86_64")]
+                {
+                    if crate::simd::has_avx2() && slice.len() >= 32 {
+                        // SAFETY: runtime AVX2 verified and body.len() >= slice.len().
+                        unsafe {
+                            crate::simd::x86::pack_8bit_avx2(slice, body);
+                        }
+                        return Ok(total_required);
+                    }
+                }
+                #[cfg(target_arch = "aarch64")]
+                {
+                    if slice.len() >= 16 {
+                        // SAFETY: body.len() >= slice.len() verified above.
+                        unsafe {
+                            crate::simd::aarch64::pack_8bit_neon(slice, body);
+                        }
+                        return Ok(total_required);
+                    }
+                }
                 let (src_chunks, src_rem) = slice.as_chunks::<8>();
                 let (dst_chunks, dst_rem) = body.as_chunks_mut::<8>();
                 for (chunk_src, chunk_dst) in src_chunks.iter().zip(dst_chunks.iter_mut()) {
@@ -108,6 +128,26 @@ impl BitPacker {
                 }
             }
             16 => {
+                #[cfg(target_arch = "x86_64")]
+                {
+                    if crate::simd::has_avx2() && slice.len() >= 16 {
+                        // SAFETY: runtime AVX2 verified and body.len() >= slice.len() * 2.
+                        unsafe {
+                            crate::simd::x86::pack_16bit_avx2(slice, body);
+                        }
+                        return Ok(total_required);
+                    }
+                }
+                #[cfg(target_arch = "aarch64")]
+                {
+                    if slice.len() >= 8 {
+                        // SAFETY: body.len() >= slice.len() * 2 verified above.
+                        unsafe {
+                            crate::simd::aarch64::pack_16bit_neon(slice, body);
+                        }
+                        return Ok(total_required);
+                    }
+                }
                 for (i, &val) in slice.iter().enumerate() {
                     let le = (val as u16).to_le_bytes();
                     body[2 * i] = le[0];
@@ -122,6 +162,8 @@ impl BitPacker {
                 body[..byte_len].copy_from_slice(src_bytes);
             }
             _ => {
+                // Zero-fill only for arms that OR bits into `body`.
+                body.fill(0);
                 // General SWAR bitstream writer
                 let mut byte_pos = 0;
                 let mut acc = 0u64;
@@ -193,6 +235,26 @@ impl BitPacker {
                 }
             }
             4 => {
+                #[cfg(target_arch = "x86_64")]
+                {
+                    if crate::simd::has_avx2() && dst.len() >= 16 {
+                        // SAFETY: runtime AVX2 verified and body.len() >= dst.len().div_ceil(2).
+                        unsafe {
+                            crate::simd::x86::unpack_4bit_avx2(body, dst);
+                        }
+                        return Ok(total_required);
+                    }
+                }
+                #[cfg(target_arch = "aarch64")]
+                {
+                    if dst.len() >= 16 {
+                        // SAFETY: body.len() >= dst.len().div_ceil(2) verified above.
+                        unsafe {
+                            crate::simd::aarch64::unpack_4bit_neon(body, dst);
+                        }
+                        return Ok(total_required);
+                    }
+                }
                 let (chunks, remainder) = dst.as_chunks_mut::<2>();
                 let mut byte_idx = 0;
                 for pair in chunks {
