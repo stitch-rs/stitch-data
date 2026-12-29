@@ -621,13 +621,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
+name = "silicon-kit"
+version = "0.2.0"
+source = "git+https://github.com/ulquiorracode/silicon-kit-rs.git?branch=dev#c5a766ce482296340ad5b5b9913157670128cba9"
+
+[[package]]
 name = "stitch-core"
 version = "0.3.0"
 source = "git+https://github.com/stitch-rs/stitch-framework.git?branch=main#89de13aedcc61e13af97ccb8cc07f543080071ad"
 
 [[package]]
 name = "stitch-data"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "stitch-data-core",
  "stitch-data-derive",
@@ -637,7 +642,7 @@ dependencies = [
 
 [[package]]
 name = "stitch-data-benches"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "bincode",
  "criterion",
@@ -652,7 +657,7 @@ dependencies = [
 
 [[package]]
 name = "stitch-data-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "clap",
  "memmap2",
@@ -662,17 +667,18 @@ dependencies = [
 
 [[package]]
 name = "stitch-data-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "machine-core",
  "narrow-ptr",
  "odd-int",
+ "silicon-kit",
  "zerocopy",
 ]
 
 [[package]]
 name = "stitch-data-derive"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -681,14 +687,14 @@ dependencies = [
 
 [[package]]
 name = "stitch-data-fuzz"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "stitch-data",
 ]
 
 [[package]]
 name = "stitch-data-layout"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "stitch-data-core",
  "zerocopy",
@@ -696,7 +702,7 @@ dependencies = [
 
 [[package]]
 name = "stitch-data-transforms"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "narrow-ptr",
  "odd-int",

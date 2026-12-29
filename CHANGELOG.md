@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
+### Changed
+
+- **Ecosystem consolidation (`stitch-data-core`)**: integrated `silicon-kit` (`CpuCaps`) to replace raw ARM64 `is_aarch64_feature_detected!("crc")` dispatch in `crc.rs`, and declared `align-kit` in the workspace for shared cache-line primitives.
+- Bumped workspace version from `0.2.0` to `0.3.0`.
+
 ## [0.2.0] - 2026-12-29
 
 ### Performance

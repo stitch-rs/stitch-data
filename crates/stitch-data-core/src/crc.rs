@@ -206,8 +206,8 @@ pub fn crc32_castagnoli_update(running_crc: u32, data: &[u8]) -> u32 {
         }
         #[cfg(all(feature = "std", not(target_feature = "crc")))]
         {
-            if std::arch::is_aarch64_feature_detected!("crc") {
-                // SAFETY: ARMv8 CRC feature verified dynamically at runtime.
+            if silicon_kit::CpuCaps::detect().has_arm_crc() {
+                // SAFETY: ARMv8 CRC feature verified dynamically via `silicon_kit::CpuCaps`.
                 return unsafe { crc32_aarch64_crc_update(running_crc, data) };
             }
         }

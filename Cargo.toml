@@ -15,7 +15,7 @@ exclude = [
 ]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
@@ -31,6 +31,8 @@ stitch-data = { path = "crates/stitch-data", default-features = false }
 
 odd-int = { git = "https://github.com/ulquiorracode/odd-int-rs.git", branch = "dev", default-features = false, features = ["zerocopy"] }
 narrow-ptr = { git = "https://github.com/ulquiorracode/narrow-ptr-rs.git", branch = "dev", default-features = false, features = ["odd-int"] }
+silicon-kit = { git = "https://github.com/ulquiorracode/silicon-kit-rs.git", branch = "dev", default-features = false, features = ["crc32", "streaming"] }
+align-kit = { git = "https://github.com/ulquiorracode/align-kit-rs.git", branch = "dev", default-features = false }
 
 stitch-core = { git = "https://github.com/stitch-rs/stitch-framework.git", branch = "main", default-features = false }
 machine-core = { git = "https://github.com/ulquiorracode/machine-rs.git", branch = "dev", default-features = false }
