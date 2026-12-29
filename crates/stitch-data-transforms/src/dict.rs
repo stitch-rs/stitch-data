@@ -35,26 +35,31 @@ impl DictTransformer {
             return Ok(2);
         }
 
-        // 1. Build dictionary table in stack scratchpad (no-std, zero-alloc)
+        // 1. Build dictionary table in stack scratchpad using O(1) open-addressed hash table
+        // (512 slots = 1 KiB, load factor <= 0.5 for MAX_ENTRIES = 256, 0 = empty, stored = idx + 1).
+        const TABLE_SIZE: usize = 512;
+        const TABLE_MASK: usize = TABLE_SIZE - 1;
         let mut dict = [0u32; Self::MAX_ENTRIES];
+        let mut table = [0u16; TABLE_SIZE];
         let mut dict_len = 0usize;
 
         for &val in src {
-            // Linear search over small bounded dictionary (up to MAX_ENTRIES)
-            let mut found = false;
-            for entry in &dict[..dict_len] {
-                if *entry == val {
-                    found = true;
+            let mut slot = (val.wrapping_mul(0x9E37_79B1) >> 23) as usize & TABLE_MASK;
+            loop {
+                let entry = table[slot];
+                if entry == 0 {
+                    if dict_len >= Self::MAX_ENTRIES {
+                        return Err(StitchError::PayloadDecodeError);
+                    }
+                    dict[dict_len] = val;
+                    dict_len += 1;
+                    table[slot] = dict_len as u16;
                     break;
                 }
-            }
-            if !found {
-                if dict_len >= Self::MAX_ENTRIES {
-                    // Dictionary overflow - fallback or report error
-                    return Err(StitchError::PayloadDecodeError);
+                if dict[(entry - 1) as usize] == val {
+                    break;
                 }
-                dict[dict_len] = val;
-                dict_len += 1;
+                slot = (slot + 1) & TABLE_MASK;
             }
         }
 
@@ -81,12 +86,11 @@ impl DictTransformer {
             offset += 4;
         }
 
-        // 2. Encode indices
+        // 2. Encode indices using O(1) hash lookup
         if dict_len <= 1 {
             // All values are identical; no index storage needed
             Ok(offset)
         } else if dict_len <= 256 {
-            // Store indices as u8
             let indices_len = src.len();
             let total_required = offset
                 .checked_add(indices_len)
@@ -99,7 +103,16 @@ impl DictTransformer {
             }
 
             for &val in src {
-                let idx = dict[..dict_len].iter().position(|&e| e == val).unwrap_or(0) as u8;
+                let mut slot = (val.wrapping_mul(0x9E37_79B1) >> 23) as usize & TABLE_MASK;
+                let idx = loop {
+                    let entry = table[slot];
+                    debug_assert!(entry != 0);
+                    let dict_idx = (entry - 1) as usize;
+                    if dict[dict_idx] == val {
+                        break dict_idx as u8;
+                    }
+                    slot = (slot + 1) & TABLE_MASK;
+                };
                 dst[offset] = idx;
                 offset += 1;
             }
