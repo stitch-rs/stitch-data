@@ -219,4 +219,314 @@ pub mod x86 {
             }
         }
     }
+
+    /// AVX2-accelerated packing of 8-bit `u32` values into contiguous `u8` bytes.
+    ///
+    /// Processes 32 `u32` elements (128 bytes in -> 32 bytes out) per iteration using
+    /// `_mm256_packus_epi32` + `_mm256_packus_epi16` + cross-lane permute.
+    ///
+    /// # Safety
+    /// - Caller must ensure AVX2 target feature is supported on the host CPU.
+    /// - Caller must guarantee `dst.len() >= src.len()`.
+    /// - Caller guarantees each element fits in `0..=255` (higher bits are masked/saturated).
+    #[target_feature(enable = "avx2")]
+    pub unsafe fn pack_8bit_avx2(src: &[u32], dst: &mut [u8]) {
+        assert!(dst.len() >= src.len(), "dst slice shorter than src slice");
+        let count = src.len();
+        let src_ptr = src.as_ptr();
+        let dst_ptr = dst.as_mut_ptr();
+        let mut i = 0;
+
+        // SAFETY: Bounds verified above: dst.len() >= count and src.len() == count.
+        unsafe {
+            let perm = _mm256_setr_epi32(0, 4, 1, 5, 2, 6, 3, 7);
+            let mask8 = _mm256_set1_epi32(0xFF);
+            while i + 32 <= count {
+                let v0 =
+                    _mm256_and_si256(_mm256_loadu_si256(src_ptr.add(i) as *const __m256i), mask8);
+                let v1 = _mm256_and_si256(
+                    _mm256_loadu_si256(src_ptr.add(i + 8) as *const __m256i),
+                    mask8,
+                );
+                let v2 = _mm256_and_si256(
+                    _mm256_loadu_si256(src_ptr.add(i + 16) as *const __m256i),
+                    mask8,
+                );
+                let v3 = _mm256_and_si256(
+                    _mm256_loadu_si256(src_ptr.add(i + 24) as *const __m256i),
+                    mask8,
+                );
+
+                let p01 = _mm256_packus_epi32(v0, v1);
+                let p23 = _mm256_packus_epi32(v2, v3);
+                let packed = _mm256_packus_epi16(p01, p23);
+                let ordered = _mm256_permutevar8x32_epi32(packed, perm);
+                _mm256_storeu_si256(dst_ptr.add(i) as *mut __m256i, ordered);
+                i += 32;
+            }
+
+            while i < count {
+                *dst_ptr.add(i) = *src_ptr.add(i) as u8;
+                i += 1;
+            }
+        }
+    }
+
+    /// AVX2-accelerated packing of 16-bit `u32` values into contiguous little-endian `u16` bytes.
+    ///
+    /// Processes 16 `u32` elements (64 bytes in -> 32 bytes out) per iteration.
+    ///
+    /// # Safety
+    /// - Caller must ensure AVX2 target feature is supported on the host CPU.
+    /// - Caller must guarantee `dst.len() >= src.len() * 2`.
+    #[target_feature(enable = "avx2")]
+    pub unsafe fn pack_16bit_avx2(src: &[u32], dst: &mut [u8]) {
+        assert!(dst.len() >= src.len() * 2, "dst slice shorter than src * 2");
+        let count = src.len();
+        let src_ptr = src.as_ptr();
+        let dst_ptr = dst.as_mut_ptr();
+        let mut i = 0;
+
+        // SAFETY: Bounds verified above: dst.len() >= count * 2 and src.len() == count.
+        unsafe {
+            let mask16 = _mm256_set1_epi32(0xFFFF);
+            while i + 16 <= count {
+                let v0 =
+                    _mm256_and_si256(_mm256_loadu_si256(src_ptr.add(i) as *const __m256i), mask16);
+                let v1 = _mm256_and_si256(
+                    _mm256_loadu_si256(src_ptr.add(i + 8) as *const __m256i),
+                    mask16,
+                );
+
+                let packed = _mm256_packus_epi32(v0, v1);
+                let ordered = _mm256_permute4x64_epi64(packed, 0xD8);
+                _mm256_storeu_si256(dst_ptr.add(i * 2) as *mut __m256i, ordered);
+                i += 16;
+            }
+
+            while i < count {
+                let le = (*src_ptr.add(i) as u16).to_le_bytes();
+                *dst_ptr.add(i * 2) = le[0];
+                *dst_ptr.add(i * 2 + 1) = le[1];
+                i += 1;
+            }
+        }
+    }
+
+    /// AVX2-accelerated unpacking of 4-bit packed nibbles into `u32`.
+    ///
+    /// Processes 8 packed bytes -> 16 `u32` elements (64 bytes = 1 cache line) per iteration.
+    ///
+    /// # Safety
+    /// - Caller must ensure AVX2 target feature is supported on the host CPU.
+    /// - Caller must guarantee `src.len() >= dst.len().div_ceil(2)`.
+    #[target_feature(enable = "avx2")]
+    pub unsafe fn unpack_4bit_avx2(src: &[u8], dst: &mut [u32]) {
+        assert!(
+            src.len() >= dst.len().div_ceil(2),
+            "src slice shorter than dst.div_ceil(2)"
+        );
+        let count = dst.len();
+        let src_ptr = src.as_ptr();
+        let dst_ptr = dst.as_mut_ptr();
+        let mut i = 0;
+
+        // SAFETY: Bounds verified above: src.len() >= count.div_ceil(2) and dst.len() == count.
+        unsafe {
+            let mask_lo = _mm_set1_epi8(0x0F);
+            while i + 16 <= count {
+                let b = _mm_loadl_epi64(src_ptr.add(i / 2) as *const __m128i);
+                let lo = _mm_and_si128(b, mask_lo);
+                let hi = _mm_and_si128(_mm_srli_epi16(b, 4), mask_lo);
+                let interleaved = _mm_unpacklo_epi8(lo, hi);
+
+                let v0 = _mm256_cvtepu8_epi32(interleaved);
+                let v1 = _mm256_cvtepu8_epi32(_mm_srli_si128(interleaved, 8));
+
+                _mm256_storeu_si256(dst_ptr.add(i) as *mut __m256i, v0);
+                _mm256_storeu_si256(dst_ptr.add(i + 8) as *mut __m256i, v1);
+                i += 16;
+            }
+
+            while i + 2 <= count {
+                let byte = *src_ptr.add(i / 2);
+                *dst_ptr.add(i) = (byte & 0x0F) as u32;
+                *dst_ptr.add(i + 1) = ((byte >> 4) & 0x0F) as u32;
+                i += 2;
+            }
+
+            if i < count {
+                let byte = *src_ptr.add(i / 2);
+                *dst_ptr.add(i) = (byte & 0x0F) as u32;
+            }
+        }
+    }
+}
+
+#[cfg(target_arch = "aarch64")]
+pub mod aarch64 {
+    use core::arch::aarch64::*;
+
+    /// NEON-accelerated packing of 8-bit `u32` values into `u8`.
+    ///
+    /// # Safety
+    /// Caller must guarantee `dst.len() >= src.len()`.
+    pub unsafe fn pack_8bit_neon(src: &[u32], dst: &mut [u8]) {
+        assert!(dst.len() >= src.len(), "dst slice shorter than src slice");
+        let count = src.len();
+        let src_ptr = src.as_ptr();
+        let dst_ptr = dst.as_mut_ptr();
+        let mut i = 0;
+
+        // SAFETY: Bounds verified above.
+        unsafe {
+            while i + 16 <= count {
+                let v0 = vld1q_u32(src_ptr.add(i));
+                let v1 = vld1q_u32(src_ptr.add(i + 4));
+                let v2 = vld1q_u32(src_ptr.add(i + 8));
+                let v3 = vld1q_u32(src_ptr.add(i + 12));
+
+                let u16_0 = vcombine_u16(vmovn_u32(v0), vmovn_u32(v1));
+                let u16_1 = vcombine_u16(vmovn_u32(v2), vmovn_u32(v3));
+                let u8_all = vcombine_u8(vmovn_u16(u16_0), vmovn_u16(u16_1));
+                vst1q_u8(dst_ptr.add(i), u8_all);
+                i += 16;
+            }
+
+            while i < count {
+                *dst_ptr.add(i) = *src_ptr.add(i) as u8;
+                i += 1;
+            }
+        }
+    }
+
+    /// NEON-accelerated packing of 16-bit `u32` values into little-endian `u16` bytes.
+    ///
+    /// # Safety
+    /// Caller must guarantee `dst.len() >= src.len() * 2`.
+    pub unsafe fn pack_16bit_neon(src: &[u32], dst: &mut [u8]) {
+        assert!(dst.len() >= src.len() * 2, "dst slice shorter than src * 2");
+        let count = src.len();
+        let src_ptr = src.as_ptr();
+        let dst_ptr = dst.as_mut_ptr();
+        let mut i = 0;
+
+        // SAFETY: Bounds verified above.
+        unsafe {
+            while i + 8 <= count {
+                let v0 = vld1q_u32(src_ptr.add(i));
+                let v1 = vld1q_u32(src_ptr.add(i + 4));
+                let u16_all = vcombine_u16(vmovn_u32(v0), vmovn_u32(v1));
+                vst1q_u8(dst_ptr.add(i * 2), vreinterpretq_u8_u16(u16_all));
+                i += 8;
+            }
+
+            while i < count {
+                let le = (*src_ptr.add(i) as u16).to_le_bytes();
+                *dst_ptr.add(i * 2) = le[0];
+                *dst_ptr.add(i * 2 + 1) = le[1];
+                i += 1;
+            }
+        }
+    }
+
+    /// NEON-accelerated unpacking of 4-bit packed nibbles into `u32`.
+    ///
+    /// # Safety
+    /// Caller must guarantee `src.len() >= dst.len().div_ceil(2)`.
+    pub unsafe fn unpack_4bit_neon(src: &[u8], dst: &mut [u32]) {
+        assert!(
+            src.len() >= dst.len().div_ceil(2),
+            "src slice shorter than dst.div_ceil(2)"
+        );
+        let count = dst.len();
+        let src_ptr = src.as_ptr();
+        let dst_ptr = dst.as_mut_ptr();
+        let mut i = 0;
+
+        // SAFETY: Bounds verified above.
+        unsafe {
+            let mask = vdup_n_u8(0x0F);
+            while i + 16 <= count {
+                let b = vld1_u8(src_ptr.add(i / 2));
+                let lo = vand_u8(b, mask);
+                let hi = vshr_n_u8(b, 4);
+
+                let z0 = vzip1_u8(lo, hi);
+                let z1 = vzip2_u8(lo, hi);
+
+                let lo16 = vmovl_u8(z0);
+                let hi16 = vmovl_u8(z1);
+
+                vst1q_u32(dst_ptr.add(i), vmovl_u16(vget_low_u16(lo16)));
+                vst1q_u32(dst_ptr.add(i + 4), vmovl_u16(vget_high_u16(lo16)));
+                vst1q_u32(dst_ptr.add(i + 8), vmovl_u16(vget_low_u16(hi16)));
+                vst1q_u32(dst_ptr.add(i + 12), vmovl_u16(vget_high_u16(hi16)));
+                i += 16;
+            }
+
+            while i + 2 <= count {
+                let byte = *src_ptr.add(i / 2);
+                *dst_ptr.add(i) = (byte & 0x0F) as u32;
+                *dst_ptr.add(i + 1) = ((byte >> 4) & 0x0F) as u32;
+                i += 2;
+            }
+
+            if i < count {
+                let byte = *src_ptr.add(i / 2);
+                *dst_ptr.add(i) = (byte & 0x0F) as u32;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    extern crate alloc;
+    use alloc::vec;
+    use alloc::vec::Vec;
+
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn test_avx2_pack_and_unpack_4bit_parity() {
+        if !super::has_avx2() {
+            return;
+        }
+        for &len in &[0usize, 1, 2, 7, 8, 15, 16, 17, 31, 32, 33, 64, 257, 1024] {
+            let src8: Vec<u32> = (0..len).map(|i| ((i * 37 + 13) & 0xFF) as u32).collect();
+            let src16: Vec<u32> = (0..len).map(|i| ((i * 257 + 19) & 0xFFFF) as u32).collect();
+            let packed4: Vec<u8> = (0..len.div_ceil(2))
+                .map(|i| ((i * 53 + 7) & 0xFF) as u8)
+                .collect();
+
+            let expected8: Vec<u8> = src8.iter().map(|&v| v as u8).collect();
+            let mut got8 = vec![0xAAu8; len];
+            // SAFETY: AVX2 checked above and lengths match.
+            unsafe { super::x86::pack_8bit_avx2(&src8, &mut got8) };
+            assert_eq!(got8, expected8, "pack_8bit mismatch at len={len}");
+
+            let mut expected16 = Vec::with_capacity(len * 2);
+            for &v in &src16 {
+                expected16.extend_from_slice(&(v as u16).to_le_bytes());
+            }
+            let mut got16 = vec![0xAAu8; len * 2];
+            // SAFETY: AVX2 checked above and lengths match.
+            unsafe { super::x86::pack_16bit_avx2(&src16, &mut got16) };
+            assert_eq!(got16, expected16, "pack_16bit mismatch at len={len}");
+
+            let mut expected4 = vec![0u32; len];
+            for i in 0..len {
+                let b = packed4[i / 2];
+                expected4[i] = if i % 2 == 0 {
+                    (b & 0x0F) as u32
+                } else {
+                    ((b >> 4) & 0x0F) as u32
+                };
+            }
+            let mut got4 = vec![0xDEAD_BEEFu32; len];
+            // SAFETY: AVX2 checked above and lengths match.
+            unsafe { super::x86::unpack_4bit_avx2(&packed4, &mut got4) };
+            assert_eq!(got4, expected4, "unpack_4bit mismatch at len={len}");
+        }
+    }
 }
