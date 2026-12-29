@@ -648,6 +648,7 @@ dependencies = [
  "serde",
  "stitch-data",
  "stitch-data-core",
+ "stitch-data-transforms",
 ]
 
 [[package]]
