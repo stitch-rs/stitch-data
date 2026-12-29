@@ -1,0 +1,23 @@
+name: ARM64 Non-Temporal Benchmark
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["perf/**"]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  arm64_ab_bench:
+    name: ARM64 NEON stp vs stnp A/B Bench (macos-latest)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Verify host architecture
+        run: uname -m
+      - name: Run stitch-data-transforms unit tests (NEON parity)
+        run: cargo test -p stitch-data-transforms --release
+      - name: Run non-temporal A/B Criterion benchmark
+        run: cargo bench -p stitch-data-benches --bench nontemporal_ab -- --warm-up-time 1 --measurement-time 1 --noplot
