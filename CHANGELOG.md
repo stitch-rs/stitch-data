@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
+### Performance
+
+- **SIMD `BitPacker` (`stitch-data-transforms`)**: added AVX2/NEON `pack_u32` (8-bit, 16-bit) and `unpack_u32` (4-bit), removed redundant `body.fill(0)` for `{4, 8, 12, 16, 32}` bit widths.
+  - Criterion A/B: `unpack_4b +111.4% (2.10x)`, `pack_16b +85.1% (1.85x)`, `unpack_32b +67.7% (1.65x)`, `pack_8b +16.6%`, `pack_32b +9.2%`, `pack_4b +4.9%`, `pack_12b +4.2%`.
+- **RLE decoder (`stitch-data-transforms`)**: hoisted bounds check and replaced manual loop with `.fill(val)` in `decode_u32_ext` (`run_16 +56.6%`, `run_256 +13.7%`).
+- **Dictionary encoding (`stitch-data-transforms`)**: replaced linear scan with O(1) 1 KiB stack hash table in `DictTransformer::encode_u32`.
+- **CRC32C & feature detection (`stitch-data-core`)**: added runtime ARM64 `is_aarch64_feature_detected!("crc")` dispatch and compile-time `#[cfg(target_feature = "avx2")]` fold in `has_avx2()`.
+- **Version bump**: bumped workspace crates to `0.2.0`.
+
 ### Added
 
 - **True Columnar (SoA) Block Compression & In-Memory Transposition (v0.3.0)**:
