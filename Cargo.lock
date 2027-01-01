@@ -14,7 +14,7 @@ dependencies = [
 [[package]]
 name = "align-kit"
 version = "0.1.0"
-source = "git+https://github.com/ulquiorracode/align-kit-rs.git?branch=dev#62f08e5f28f9af7457225d38b30c2151ba3daf22"
+source = "git+https://github.com/ulquiorracode/align-kit-rs.git?tag=v0.1.0#62f08e5f28f9af7457225d38b30c2151ba3daf22"
 
 [[package]]
 name = "alloca"
@@ -496,7 +496,7 @@ name = "narrow-ptr"
 version = "0.1.0"
 source = "git+https://github.com/ulquiorracode/narrow-ptr-rs.git?branch=dev#a78f5eea9de9911d90795ed68951064cc85b5109"
 dependencies = [
- "odd-int",
+ "odd-int 0.1.0",
 ]
 
 [[package]]
@@ -515,6 +515,14 @@ source = "git+https://github.com/ulquiorracode/odd-int-rs.git?branch=dev#9cee079
 dependencies = [
  "paste",
  "zerocopy",
+]
+
+[[package]]
+name = "odd-int"
+version = "0.2.0"
+source = "git+https://github.com/ulquiorracode/odd-int-rs.git?tag=v0.2.0#43a5e1898deacf9d0473ab903b187d5f9ef479df"
+dependencies = [
+ "paste",
 ]
 
 [[package]]
@@ -537,19 +545,19 @@ checksum = "d6790f58c7ff633d8771f42965289203411a5e5c68388703c06e14f24770b41e"
 
 [[package]]
 name = "pack-kit"
-version = "0.1.0"
-source = "git+https://github.com/ulquiorracode/pack-kit-rs.git?branch=dev#5aa34113b25367f8e32e3ede96a3385fd534b9e7"
+version = "0.2.0"
+source = "git+https://github.com/ulquiorracode/pack-kit-rs.git?tag=v0.2.0#47cfb478425e24a4811181f26ddab081ea4e9ce7"
 dependencies = [
  "align-kit",
- "odd-int",
+ "odd-int 0.2.0",
  "pack-kit-derive",
  "silicon-kit",
 ]
 
 [[package]]
 name = "pack-kit-derive"
-version = "0.1.0"
-source = "git+https://github.com/ulquiorracode/pack-kit-rs.git?branch=dev#5aa34113b25367f8e32e3ede96a3385fd534b9e7"
+version = "0.2.0"
+source = "git+https://github.com/ulquiorracode/pack-kit-rs.git?tag=v0.2.0#47cfb478425e24a4811181f26ddab081ea4e9ce7"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -824,8 +832,8 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "silicon-kit"
-version = "0.2.0"
-source = "git+https://github.com/ulquiorracode/silicon-kit-rs.git?branch=dev#c5a766ce482296340ad5b5b9913157670128cba9"
+version = "0.4.0"
+source = "git+https://github.com/ulquiorracode/silicon-kit-rs.git?tag=v0.4.0#c7fd361717331a8d90cbf23c352c33708b856819"
 
 [[package]]
 name = "stitch-core"
@@ -873,7 +881,7 @@ version = "0.4.0"
 dependencies = [
  "machine-core",
  "narrow-ptr",
- "odd-int",
+ "odd-int 0.1.0",
  "silicon-kit",
  "zerocopy",
 ]
@@ -908,7 +916,7 @@ version = "0.4.0"
 dependencies = [
  "criterion",
  "narrow-ptr",
- "odd-int",
+ "odd-int 0.1.0",
  "pack-kit",
  "proptest",
  "stitch-core",
