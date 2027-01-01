@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-31
+
+### Added
+
+- **SIMD 4-Byte Plane Shuffle (`stitch-data-transforms::byte_shuffle`)**: added `#![no_std]`-compatible `byte_shuffle_4`, `byte_unshuffle_4`, and `count_zero_high_bytes_shuffled` with runtime-dispatched AVX2 (`_mm256_shuffle_epi8`) and AArch64 NEON (`vld4q_u8`/`vst4q_u8`) kernels plus scalar fallback.
+  - Criterion A/B (`structural_encoding_ab.rs`, 4,096 realistic physics telemetry ticks, 16 KiB):
+    - `byte_shuffle_4_simd`: **`482.3 ns`** (**`31.64 GiB/s`**)
+    - `byte_unshuffle_4_simd`: **`342.4 ns`** (**`44.56 GiB/s`**)
+    - RLE payload size: `30,508 B` → **`24,596 B`** (**−19.4%**)
+    - MSB zero-byte scan: AoS strided `1.341 µs` (`11.38 GiB/s`) → shuffled plane-3 **`1.178 µs`** (`12.96 GiB/s`, **1.14× faster**, reading 25% of cache lines).
+- **`pack-kit` telemetry integration (`stitch-data-transforms`)**: integrated `pack-kit` (`#[derive(Pack)]`, `odd-int` `U24` carrier) for compact bounded telemetry status records: `24,576 B` (`6 B/rec`) → **`12,288 B`** (`3 B/rec`, **−50.0%**) at **`4.19 Gelem/s`** single-field read.
+- Bumped workspace version from `0.3.0` to `0.4.0`.
+
 ## [0.3.0] - 2026-12-30
 
 ### Changed

@@ -12,8 +12,17 @@ stitch-data-core = { workspace = true }
 stitch-core = { workspace = true }
 odd-int = { workspace = true }
 narrow-ptr = { workspace = true }
+pack-kit = { workspace = true }
+
+[dev-dependencies]
+criterion = { workspace = true }
+proptest = "1.10"
+
+[[bench]]
+name = "structural_encoding_ab"
+harness = false
 
 [features]
 default = ["std"]
-std = ["stitch-data-core/std", "stitch-core/std"]
-alloc = ["stitch-data-core/alloc"]
+std = ["stitch-data-core/std", "stitch-core/std", "pack-kit/std"]
+alloc = ["stitch-data-core/alloc", "pack-kit/alloc"]
