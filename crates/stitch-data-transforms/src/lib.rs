@@ -6,6 +6,7 @@
 extern crate alloc;
 
 pub mod bitpack;
+pub mod byte_shuffle;
 pub mod columnar;
 pub mod container;
 pub mod delta;
@@ -16,6 +17,9 @@ pub mod rle;
 pub mod simd;
 
 pub use bitpack::BitPacker;
+pub use byte_shuffle::{
+    ByteShuffleError, byte_shuffle_4, byte_unshuffle_4, count_zero_high_bytes_shuffled,
+};
 pub use columnar::{
     ColumnCodecTag, ColumnSlice, ColumnSliceIndex, ColumnarBlockBuilder, ColumnarBlockReader,
     ColumnarBlockWriter, RecordBatchBuilder, decode_columnar_frame, decode_dict_column,
